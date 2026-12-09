@@ -56,7 +56,12 @@ jobs:
 
       - name: Package consumer (offline)
         if: runner.os == 'Linux'
+        env:
+          NUGET_PACKAGES: ${{ runner.temp }}/package-consumer
         run: |
-          version=$(basename artifacts/packages/Nooa.*.nupkg .nupkg)
+          packages=(artifacts/packages/Nooa.*.nupkg)
+          [[ ${#packages[@]} == 1 && -f "${packages[0]}" ]]
+          version=$(basename "${packages[0]}" .nupkg)
           version=${version#Nooa.}
           dotnet run --project examples/PackageConsumer --configuration Release -p:NooaVersion="$version"
+          cmp "${packages[0]}" "$NUGET_PACKAGES/nooa/$version/nooa.$version.nupkg"

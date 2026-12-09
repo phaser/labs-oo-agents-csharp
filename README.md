@@ -21,10 +21,10 @@ The tests run offline. They need no network and no API key.
 
 To use the NuGet package, run `dotnet add package Nooa`. One package holds the library and the source generator (as an analyzer).
 The package is an alpha (prerelease). Use `dotnet add package Nooa --prerelease`.
-To test a local build, run `dotnet pack src/Nooa -c Release -o artifacts/packages` and add that folder as a package source.
-`examples/PackageConsumer` shows this: a console app with one `[Agentic]` agent that restores `Nooa` from the local feed and runs offline.
-Pass the packed version: `dotnet run --project examples/PackageConsumer -p:NooaVersion=<version>`.
-The version is the name of the `.nupkg` file after `Nooa.`.
+By default, `examples/PackageConsumer` uses its pinned NuGet release. To try a local build, run
+`dotnet pack src/Nooa -c Release -o artifacts/packages`, then
+`dotnet run --project examples/PackageConsumer -p:NooaVersion=<version>`. Use the version from
+`Nooa.<version>.nupkg`. Supplying the version selects the local package feed for Nooa.
 
 To work on this repo instead, reference `src/Nooa/Nooa.csproj` and the analyzer `src/Nooa.Generators/Nooa.Generators.csproj`
 (`OutputItemType="Analyzer" ReferenceOutputAssembly="false"`). `examples/Quickstart/Quickstart.csproj` shows the setup.

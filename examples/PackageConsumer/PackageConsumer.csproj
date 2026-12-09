@@ -6,10 +6,12 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RestoreConfigFile Condition="'$(NooaVersion)' != ''">$(MSBuildThisFileDirectory)local.nuget.config</RestoreConfigFile>
+    <NooaVersion Condition="'$(NooaVersion)' == ''">0.1.0-alpha.1</NooaVersion>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Nooa" Version="0.1.0-alpha.1" />
+    <PackageReference Include="Nooa" Version="[$(NooaVersion)]" />
   </ItemGroup>
 
 </Project>
