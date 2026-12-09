@@ -17,7 +17,7 @@ namespace Nooa.ContextBlocks;
 /// </summary>
 internal static class BlockMessages
 {
-    private const string _noResult = "(no result recorded)";
+    private const string _noResult = "Tool result unavailable in the active history; execution outcome is unknown.";
 
     /// <summary>
     /// The shared body of the XML and Markdown formatters: one system message with all system blocks (empty when
@@ -81,7 +81,7 @@ internal static class BlockMessages
                 var byCallId = executions.GetValueOrDefault(response.Id) ?? [];
                 var calls = response.ReplayToolCalls;
                 if (calls.Select(c => c.Id).Distinct().Count() != calls.Count
-                    || calls.Any(c => !byCallId.TryGetValue(c.Id, out var run) || run.Result is null))
+                    || calls.Any(c => !byCallId.ContainsKey(c.Id)))
                 {
                     logger.LogWarning(
                         "LlmResponse {ResponseId} has an incomplete visible execution batch: the assistant tool-call turn is left out of the replay.",

@@ -29,7 +29,7 @@ public sealed record Summary() : EventBase(Role.Assistant)
 
     /// <summary>LLM-generated summary, or null for truncation. The renderer must not truncate it.</summary>
     [MaxString]
-    public string? SummaryText { get; init; }
+    public string? SummaryText { get; set; }
 
     /// <summary>Usage hint for accessing the collapsed events.</summary>
     public string Doc { get; init; } = "";

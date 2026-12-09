@@ -435,15 +435,30 @@ public sealed class EventManager
                 throw new ArgumentException($"No active events in range '{startTag}'..'{endTag}'");
             }
 
+            var actualStart = collapsed.Min(ParseTagStart);
+            var actualEnd = collapsed.Max(ParseTagEnd);
+            var summaryTag = $"{actualStart}..{actualEnd}";
+            if (_backend.Get(summaryTag) is { } existing)
+            {
+                if (collapsed.Count != 1 || collapsed[0] != summaryTag || startNum != actualStart || endNum != actualEnd)
+                {
+                    throw new ArgumentException($"Range '{startTag}'..'{endTag}' overlaps existing summary '{summaryTag}'.");
+                }
+
+                if (existing is Summary prior && summaryText is not null && prior.SummaryText != summaryText)
+                {
+                    _backend.Update(summaryTag, e => ((Summary)e).SummaryText = summaryText);
+                }
+
+                return summaryTag;
+            }
+
             foreach (var tag in collapsed)
             {
                 _backend.SetStatus(tag, EventStatus.Archived);
                 _backend.RemoveActiveTag(tag);
             }
 
-            var actualStart = collapsed.Min(ParseTagStart);
-            var actualEnd = collapsed.Max(ParseTagEnd);
-            var summaryTag = $"{actualStart}..{actualEnd}";
             var firstStart = ParseTagStart(collapsed[0]);
             var active = _backend.ActiveTags();
             var insertAt = active.Count;
