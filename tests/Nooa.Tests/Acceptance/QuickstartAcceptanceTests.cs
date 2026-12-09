@@ -88,7 +88,7 @@ public sealed class QuickstartAcceptanceTests : IDisposable
 
         var output = await Run(new StructuredOutputExample(), fake);
 
-        Assert.Equal("Sentiment: negative\nTopics: feature\nUrgency: high\nSummary: A feature is broken.\nConfidence: 0.9\n", output);
+        Assert.Equal($"Sentiment: negative\nTopics: feature\nUrgency: high\nSummary: A feature is broken.\nConfidence: {0.9}\n", output);
         var call = Assert.Single(fake.Calls);
         Assert.Equal(typeof(FeedbackAnalysis), call.OutputType);
         var contents = Contents(call);
