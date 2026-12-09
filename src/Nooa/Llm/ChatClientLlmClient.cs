@@ -90,7 +90,7 @@ public sealed partial class ChatClientLlmClient : ILlmClient
             LogCompleted(_logger, response.FinishReason, response.Parts.Count, response.Usage?.TotalTokens ?? 0);
         }
 
-        return outputType is null || response.ToolCalls.Count > 0 ? response : response with { Parsed = StructuredOutputParser.Parse(response, outputType, wrapped) };
+        return outputType is null || response.Refused || response.ToolCalls.Count > 0 ? response : response with { Parsed = StructuredOutputParser.Parse(response, outputType, wrapped) };
     }
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "LLM call finished: {FinishReason}, {PartCount} parts, {TotalTokens} tokens")]
@@ -119,6 +119,12 @@ public sealed partial class ChatClientLlmClient : ILlmClient
         {
             raw = await _chatClient.GetResponseAsync(messages, options, deadline.Token).ConfigureAwait(false);
         }
+        catch (ArgumentOutOfRangeException e) when (e.ParamName == "value" && e.ActualValue is "refusal"
+            && e.TargetSite?.DeclaringType?.Assembly == typeof(OpenAI.Chat.ChatCompletion).Assembly)
+        {
+            // The OpenAI SDK rejects this nonstandard finish reason before returning the provider message.
+            throw new Nooa.Errors.ProviderRefusalException("refusal");
+        }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)
         {
             throw new TimeoutException("The LLM call exceeded the request timeout");
@@ -126,6 +132,7 @@ public sealed partial class ChatClientLlmClient : ILlmClient
 
         var response = ToLlmResponse(raw);
         if (_retry is { RetryOnEmptyContent: true }
+            && !response.Refused
             && response.Content.Trim().Length == 0
             && response.ToolCalls.Count == 0
             && response.Reasoning is { } reasoning)
@@ -139,7 +146,24 @@ public sealed partial class ChatClientLlmClient : ILlmClient
     private LlmResponse ToLlmResponse(ChatResponse raw)
     {
         var parts = ChatMessageMapper.ToParts(raw);
-        if (_options.ExtractThinkTags)
+        var refusal = (raw.RawRepresentation as OpenAI.Chat.ChatCompletion)?.Refusal;
+        if (string.IsNullOrEmpty(refusal))
+        {
+            refusal = raw.Messages.Select(m => (m.RawRepresentation as OpenAI.Chat.ChatCompletion)?.Refusal)
+                .FirstOrDefault(text => !string.IsNullOrEmpty(text));
+        }
+
+        var reason = raw.FinishReason?.Value;
+        if (!string.IsNullOrEmpty(refusal))
+        {
+            reason = "refusal";
+            if (!parts.OfType<AssistantText>().Any(text => text.Text.Length > 0))
+            {
+                parts.Add(new AssistantText { Text = refusal });
+            }
+        }
+
+        if (_options.ExtractThinkTags && !LlmResponse.IsRefusalReason(reason))
         {
             parts = ExtractThinkTags(parts);
         }
@@ -149,7 +173,8 @@ public sealed partial class ChatClientLlmClient : ILlmClient
         {
             RawResponse = raw.RawRepresentation ?? raw,
             Parts = parts,
-            FinishReason = ChatMessageMapper.ToFinishReason(raw.FinishReason, hasToolCalls),
+            FinishReason = ChatMessageMapper.ToFinishReason(reason, hasToolCalls),
+            ProviderFinishReason = reason,
             Usage = ChatMessageMapper.ToUsage(raw.Usage),
             ModelName = raw.ModelId ?? _options.Model ?? "",
         };

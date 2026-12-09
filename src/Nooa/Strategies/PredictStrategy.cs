@@ -233,6 +233,11 @@ public sealed class PredictStrategy : GenerationStrategy
             {
                 var messages = runtime.BuildMessages(Config.MaxTokens);
                 var generated = await runtime.GenerateAsync(messages, tools: null, returnType, cancellationToken).ConfigureAwait(false);
+                if (generated.Response.Refused)
+                {
+                    throw new ProviderRefusalException(generated.Response.ProviderFinishReason);
+                }
+
                 var value = ParseResponse(generated.Response, returnType, wrapped);
                 if (Config.OutputSerialization == PredictOutputSerialization.ToolCall)
                 {

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.ClientModel;
+using System.ClientModel.Primitives;
 using Microsoft.Extensions.AI;
 using OpenAI;
 
@@ -36,6 +37,7 @@ internal static class OpenAiChatClientFactory
     public static IChatClient Create(string model, string? apiBase, string apiKey, OpenAIClientOptions? options = null)
     {
         options ??= new OpenAIClientOptions();
+        options.RetryPolicy ??= new ClientRetryPolicy(maxRetries: 0);
         if (apiBase is not null)
         {
             options.Endpoint = new Uri(apiBase);

@@ -29,6 +29,16 @@ public class PredictStrategyTests
         string.Join("\n", call.Messages.OfType<JsonMessage>().Select(m => m.Value["content"]!.GetValue<string>()));
 
     [Fact]
+    public async Task Refusal_SkipsValidationAndEndsTheCall()
+    {
+        var (agent, fake) = Create();
+        fake.Enqueue(new LlmResponse { FinishReason = FinishReason.Error, ProviderFinishReason = "content_filter" });
+        var error = await Assert.ThrowsAsync<ProviderRefusalException>(() => agent.ScoreAsync("score"));
+        Assert.Equal("content_filter", error.ProviderFinishReason);
+        Assert.Single(fake.Calls);
+    }
+
+    [Fact]
     public async Task Score_ScalarResult_WrapsTheRequestAndUnwrapsTheAnswer()
     {
         var (agent, fake) = Create();

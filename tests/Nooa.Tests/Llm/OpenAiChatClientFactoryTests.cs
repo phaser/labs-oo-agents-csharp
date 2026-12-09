@@ -12,7 +12,7 @@ namespace Nooa.Tests.Llm;
 
 public class OpenAiChatClientFactoryTests
 {
-    private sealed class CaptureHandler : HttpMessageHandler
+    private sealed class CaptureHandler(HttpStatusCode status = HttpStatusCode.OK, string? json = null) : HttpMessageHandler
     {
         public List<HttpRequestMessage> Requests { get; } = [];
 
@@ -22,14 +22,74 @@ public class OpenAiChatClientFactoryTests
         {
             Requests.Add(request);
             Bodies.Add(request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken));
-            return new HttpResponseMessage(HttpStatusCode.OK)
+            return new HttpResponseMessage(status)
             {
                 Content = new StringContent(
-                    """{"id":"r","object":"chat.completion","created":1,"model":"m","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"ok"}}]}""",
+                    json ?? """{"id":"r","object":"chat.completion","created":1,"model":"m","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"ok"}}]}""",
                     Encoding.UTF8,
                     "application/json"),
             };
         }
+    }
+
+    [Fact]
+    public async Task Sdk_LeavesTransientErrorRetriesToTheNooaClient()
+    {
+        var handler = new CaptureHandler(HttpStatusCode.InternalServerError, """{"error":{"message":"unavailable"}}""");
+        var options = new OpenAIClientOptions { Transport = new HttpClientPipelineTransport(new HttpClient(handler)) };
+        var chat = OpenAiChatClientFactory.Create("m", null, "k", options);
+        var retry = new RetryPolicy(new RetryOptions { MaxRetries = 1 }, (_, _) => Task.CompletedTask, () => 0);
+        var client = new ChatClientLlmClient(chat, retry: retry);
+
+        await Assert.ThrowsAsync<System.ClientModel.ClientResultException>(() =>
+            client.CallAsync([LlmMessage.User("hi")], cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Equal(2, handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task Sdk_ReportsNonstandardRefusalRejectedByItsWireParser()
+    {
+        var handler = new CaptureHandler(json: """{"id":"r","object":"chat.completion","created":1,"model":"m","choices":[{"index":0,"finish_reason":"refusal","message":{"role":"assistant","content":"Declined"}}]}""");
+        var options = new OpenAIClientOptions { Transport = new HttpClientPipelineTransport(new HttpClient(handler)) };
+        var client = new ChatClientLlmClient(OpenAiChatClientFactory.Create("m", null, "k", options));
+
+        var error = await Assert.ThrowsAsync<Nooa.Errors.ProviderRefusalException>(() =>
+            client.CallAsync([LlmMessage.User("hi")], outputType: typeof(int), cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Equal("refusal", error.ProviderFinishReason);
+        Assert.Single(handler.Requests);
+    }
+
+    [Theory]
+    [InlineData("stop", "refusal")]
+    [InlineData("content_filter", "content_filter")]
+    public async Task Sdk_PreservesProviderRefusals(string finishReason, string expected)
+    {
+        var message = new
+        {
+            role = "assistant",
+            content = finishReason == "stop" ? null : "Declined",
+            refusal = finishReason == "stop" ? "Declined" : null,
+        };
+        var body = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            id = "r",
+            @object = "chat.completion",
+            created = 1,
+            model = "m",
+            choices = new[] { new { index = 0, finish_reason = finishReason, message } },
+        });
+        var handler = new CaptureHandler(json: body);
+        var options = new OpenAIClientOptions { Transport = new HttpClientPipelineTransport(new HttpClient(handler)) };
+        var chat = OpenAiChatClientFactory.Create("m", null, "k", options);
+        var client = new ChatClientLlmClient(chat);
+        var response = await client.CallAsync([LlmMessage.User("hi")], outputType: typeof(int), cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(response.Refused);
+        Assert.Equal(expected, response.ProviderFinishReason);
+        Assert.Equal("Declined", response.Content);
+        Assert.Single(handler.Requests);
     }
 
     [Theory]

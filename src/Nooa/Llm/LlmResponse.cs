@@ -54,6 +54,17 @@ public sealed record LlmResponse() : EventBase(Role.Assistant)
     [Hidden]
     public FinishReason FinishReason { get; init; } = FinishReason.Stop;
 
+    /// <summary>The provider's stop reason, when available.</summary>
+    [Hidden]
+    public string? ProviderFinishReason { get; init; }
+
+    /// <summary>True when the provider refused or filtered this request.</summary>
+    [JsonIgnore]
+    [Hidden]
+    public bool Refused => IsRefusalReason(ProviderFinishReason);
+
+    internal static bool IsRefusalReason(string? reason) => reason is "content_filter" or "refusal";
+
     /// <summary>Normalized token, cache, reasoning and cost usage. Not shown to the model.</summary>
     [Hidden]
     public LlmUsage? Usage { get; init; }
