@@ -18,7 +18,8 @@ jobs:
       fail-fast: false
       matrix:
         # macOS minutes cost 10x on a private repo: PRs run Linux only, main runs both.
-        os: ${{ github.event_name == 'push' && fromJSON('["ubuntu-latest", "macos-latest"]') || fromJSON('["ubuntu-latest"]') }}
+        # The standard Intel pool provides macOS 26 coverage during the arm64 runner shortage (#49).
+        os: ${{ github.event_name == 'push' && fromJSON('["ubuntu-latest", "macos-26-intel"]') || fromJSON('["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -48,7 +49,23 @@ jobs:
         run: dotnet format Nooa.slnx --verify-no-changes --no-restore
 
       - name: Test
+        if: runner.os != 'macOS'
         run: dotnet test --solution Nooa.slnx --configuration Release --no-build --filter "Category!=Live"
+
+      - name: Test on macOS
+        if: runner.os == 'macOS'
+        run: |
+          # Fresh test processes let each suite release its resources on the hosted Mac.
+          groups=(Nooa.Tests.Runtime. Nooa.Tests.Strategies. Nooa.Tests.Tools.)
+          options=(--configuration Release --no-build)
+          remaining='Category!=Live'
+          for group in "${groups[@]}"; do
+            remaining+="&FullyQualifiedName!~$group"
+          done
+          dotnet test --solution Nooa.slnx "${options[@]}" --filter "$remaining"
+          for group in "${groups[@]}"; do
+            dotnet test --project tests/Nooa.Tests/Nooa.Tests.csproj "${options[@]}" --filter "Category!=Live&FullyQualifiedName~$group"
+          done
 
       - name: Pack
         if: runner.os == 'Linux'
