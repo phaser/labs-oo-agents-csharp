@@ -54,7 +54,7 @@ public class CaptureConfigTests
     {
         var ex = Assert.Throws<ConfigValidationException>(() => new CaptureConfig { MaxStdout = 1000, Tail = tail }.Validate());
 
-        Assert.Contains($"capture.Tail ({tail:N0}) must be less than capture.MaxStdout (1,000)", ex.Message);
+        Assert.Contains(FormattableString.Invariant($"capture.Tail ({tail:N0}) must be less than capture.MaxStdout (1,000)"), ex.Message);
     }
 
     [Fact]
