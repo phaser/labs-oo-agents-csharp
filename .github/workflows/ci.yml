@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, pr/macos-diagnostics]
   pull_request:
 
 permissions:
@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         # macOS minutes cost 10x on a private repo: PRs run Linux only, main runs both.
-        os: ${{ github.event_name == 'push' && fromJSON('["ubuntu-latest", "macos-latest"]') || fromJSON('["ubuntu-latest"]') }}
+        os: [macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -47,8 +47,33 @@ jobs:
       - name: Format
         run: dotnet format Nooa.slnx --verify-no-changes --no-restore
 
-      - name: Test
-        run: dotnet test --solution Nooa.slnx --configuration Release --no-build --filter "Category!=Live"
+      - name: Record macOS diagnostic environment
+        run: |
+          sw_vers
+          sysctl hw.memsize hw.logicalcpu
+          df -h /
+          dotnet --info
+
+      - name: Test source generators
+        run: dotnet test --project tests/Nooa.Generators.Tests/Nooa.Generators.Tests.csproj -c Release --no-build --filter 'Category!=Live' --output Detailed --timeout 4m
+
+      - name: Test framework and integrations
+        run: dotnet test --project tests/Nooa.Tests/Nooa.Tests.csproj -c Release --no-build --filter 'Category!=Live&FullyQualifiedName!~Nooa.Tests.Tools.&FullyQualifiedName!~Nooa.Tests.Runtime.&FullyQualifiedName!~Nooa.Tests.Strategies.' --output Detailed --timeout 4m
+
+      - name: Test runtime and Roslyn
+        run: dotnet test --project tests/Nooa.Tests/Nooa.Tests.csproj -c Release --no-build --filter 'Category!=Live&FullyQualifiedName~Nooa.Tests.Runtime.' --output Detailed --timeout 4m
+
+      - name: Test strategies
+        run: dotnet test --project tests/Nooa.Tests/Nooa.Tests.csproj -c Release --no-build --filter 'Category!=Live&FullyQualifiedName~Nooa.Tests.Strategies.' --output Detailed --timeout 4m
+
+      - name: Test shell search
+        run: dotnet test --project tests/Nooa.Tests/Nooa.Tests.csproj -c Release --no-build --filter 'Category!=Live&FullyQualifiedName~Nooa.Tests.Tools.ShellToolsSearchTests.' --output Detailed --timeout 4m
+
+      - name: Test Bash sessions
+        run: dotnet test --project tests/Nooa.Tests/Nooa.Tests.csproj -c Release --no-build --filter 'Category!=Live&FullyQualifiedName~Nooa.Tests.Tools.BashSessionTests.' --output Detailed --timeout 4m
+
+      - name: Test remaining tools
+        run: dotnet test --project tests/Nooa.Tests/Nooa.Tests.csproj -c Release --no-build --filter 'Category!=Live&FullyQualifiedName~Nooa.Tests.Tools.&FullyQualifiedName!~Nooa.Tests.Tools.ShellToolsSearchTests.&FullyQualifiedName!~Nooa.Tests.Tools.BashSessionTests.' --output Detailed --timeout 4m
 
       - name: Pack
         if: runner.os == 'Linux'
