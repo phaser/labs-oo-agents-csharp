@@ -233,3 +233,7 @@ About 260 KiB managed per cell, and the growth per 100 cells rises from 19 to 31
 
 - Count changes against the last reviewed SHA and diff the shipped quickstart files separately. The December 2026 range changed 1,110 files while quickstarts 01–08 stayed identical.
 - A scripted HTTP handler below the OpenAI SDK can verify provider refusal text and count actual retry attempts without a key or network access.
+
+## Hosted macOS tests
+
+- The combined offline run timed out on a hosted Mac. The same source and tests passed in separate test processes, with 2,740 passes and one opt-in benchmark skipped. Include a complementary filter when splitting the suite so tests in new namespaces run automatically. [Issue #49](https://github.com/phaser/labs-oo-agents-csharp/issues/49)

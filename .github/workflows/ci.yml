@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main, pr/macos-runner]
+    branches: [main]
   pull_request:
 
 permissions:
