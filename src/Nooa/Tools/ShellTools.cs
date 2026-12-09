@@ -40,6 +40,7 @@ public sealed partial class ShellTools : IAsyncDisposable
     private static readonly TimeSpan _defaultTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan _ripgrepTimeout = TimeSpan.FromSeconds(30);
 
+    private readonly int _maxFileBytes;
     private readonly BashSession _session;
     private string _cwd;
 
@@ -48,6 +49,8 @@ public sealed partial class ShellTools : IAsyncDisposable
     public ShellTools(ShellOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.MaxFileBytes);
+        _maxFileBytes = options.MaxFileBytes;
         _session = new BashSession(options);
         _cwd = _session.Cwd;
     }
@@ -134,17 +137,32 @@ public sealed partial class ShellTools : IAsyncDisposable
     public async Task<Match> ReadAsync(string path, (int Start, int End)? lines = null, CancellationToken cancellationToken = default)
     {
         var resolved = ResolvePath(path);
-        var content = await TextLines.ReadAsync(resolved, cancellationToken).ConfigureAwait(false);
-        var all = TextLines.Split(content);
         if (lines is { } range)
         {
             var start = Math.Max(1, range.Start);
-            var end = Math.Min(all.Count, range.End);
-            var count = Math.Max(0, end - start + 1);
-            return new Match(path, start, end, string.Concat(all.Skip(start - 1).Take(count)), resolved);
+            var seen = 0;
+            var text = new StringBuilder();
+            if (range.End > 0)
+            {
+                await foreach (var line in TextLines.EnumerateAsync(resolved, _maxFileBytes, cancellationToken).ConfigureAwait(false))
+                {
+                    if (++seen >= start)
+                    {
+                        text.Append(line);
+                    }
+
+                    if (seen == range.End)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            return new Match(path, start, Math.Min(seen, range.End), text.ToString(), resolved);
         }
 
-        return new Match(path, 1, all.Count, content, resolved);
+        var content = await TextLines.ReadAsync(resolved, _maxFileBytes, cancellationToken).ConfigureAwait(false);
+        return new Match(path, 1, TextLines.Split(content).Count, content, resolved);
     }
 
     /// <summary>
@@ -163,7 +181,7 @@ public sealed partial class ShellTools : IAsyncDisposable
         string content;
         try
         {
-            content = await TextLines.ReadAsync(resolved, cancellationToken).ConfigureAwait(false);
+            content = await TextLines.ReadAsync(resolved, _maxFileBytes, cancellationToken).ConfigureAwait(false);
         }
         catch (FileNotFoundException)
         {
@@ -225,7 +243,7 @@ public sealed partial class ShellTools : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(oldText);
         ArgumentNullException.ThrowIfNull(newText);
         var resolved = ResolvePath(path);
-        var content = await TextLines.ReadAsync(resolved, cancellationToken).ConfigureAwait(false);
+        var content = await TextLines.ReadAsync(resolved, _maxFileBytes, cancellationToken).ConfigureAwait(false);
         var count = oldText.Length == 0 ? content.Length + 1 : CountOccurrences(content, oldText);
         if (count == 0)
         {
@@ -419,33 +437,38 @@ public sealed partial class ShellTools : IAsyncDisposable
             keep = anchors;
         }
 
-        var cache = new Dictionary<string, (string Resolved, List<string> Lines)>();
-        var matches = new List<Match>();
-        foreach (var (path, line) in keep)
+        var matches = new Dictionary<(string Path, int Line), Match>();
+        foreach (var group in keep.GroupBy(anchor => anchor.Path))
         {
-            if (!cache.TryGetValue(path, out var file))
+            var wanted = group.Select(anchor => anchor.Line).ToHashSet();
+            var number = 0;
+            try
             {
-                try
+                var resolved = ResolvePath(group.Key);
+                await foreach (var text in TextLines.EnumerateAsync(resolved, _maxFileBytes, cancellationToken).ConfigureAwait(false))
                 {
-                    var resolved = ResolvePath(path);
-                    file = (resolved, TextLines.Split(await TextLines.ReadAsync(resolved, cancellationToken).ConfigureAwait(false)));
-                    cache[path] = file;
-                }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException or DecoderFallbackException)
-                {
-                    return null;
+                    if (wanted.Remove(++number))
+                    {
+                        matches[(group.Key, number)] = new Match(group.Key, number, number, text, resolved);
+                        if (wanted.Count == 0)
+                        {
+                            break;
+                        }
+                    }
                 }
             }
-
-            if (line < 1 || line > file.Lines.Count)
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or DecoderFallbackException or ShellToolException)
             {
                 return null;
             }
 
-            matches.Add(new Match(path, line, line, file.Lines[line - 1], file.Resolved));
+            if (wanted.Count != 0)
+            {
+                return null;
+            }
         }
 
-        return matches;
+        return keep.Select(anchor => matches[anchor]).ToList();
     }
 
     // Returns the (path, line) of each match event, or null when the stream is not valid JSON lines.

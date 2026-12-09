@@ -331,6 +331,11 @@ Not applicable (Python only): `test_annotated_types`, `test_dataclass_properties
 
 ## ShellTools and BashSession (T20)
 
+Whole-file reads and replacements use `ShellOptions.MaxFileBytes` (8 MiB by default).
+Ranged reads stop at the requested line. Search anchors keep only the matched lines.
+Both operations bound individual lines in UTF-16 code units and retain the existing C#
+newline rules so that anchors continue to use grep line numbers.
+
 **C#:** `Nooa.Tools`: `ShellTools`, `BashSession`, `ShellOptions`, `ShellResult`, `Match`, `FileWrite`, `StaleMatchException`, `SearchCommand`, `ShellLifecycle`, `BackgroundServiceScope`, `StreamEvent`, `StreamDone`. POSIX only.
 - **Plain classes:** upstream `ShellTools` is a `Skill`. The skill and REPL exposure come with T17/T22 (note in `work/t17-codeact.md`). `ShellTools` has `RunAsync`, `RunStreamAsync`, `ReadAsync`, `ReplaceAsync` (match form, path form, and a rejecting overload for `(match, old, new)` so a mixed call gets the upstream instruction), `WriteFileAsync`. `Match.Slice(start, end)` replaces `match[start:end]`. `StaleMatchError` is `StaleMatchException : ShellToolException : NooaException`. `ShellResult` is a class with `Stdout`, `Stderr`, `ReturnCode`, `Success`, `TimedOut`, `Matches`; it is not a `str` subclass, and `ToString()` keeps the `BashOutput(...)` form. `is_pure_search_command` is `SearchCommand.IsPure`.
 - **Security (opt-in):** there is no default instance. The constructor needs `ShellOptions` (`Cwd` is required). Windows throws `PlatformNotSupportedException`. The tool runs commands and file operations as the host user, with no sandbox and no path containment (upstream is the same; the shell can reach any path anyway).

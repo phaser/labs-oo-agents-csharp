@@ -14,6 +14,9 @@ public sealed record ShellOptions
     /// <summary>The start directory. The shell starts there, and file operations resolve relative paths against the shell directory.</summary>
     public required string Cwd { get; init; }
 
+    /// <summary>Maximum bytes for a whole-file read or replacement, and maximum characters in a scanned line.</summary>
+    public int MaxFileBytes { get; init; } = 8 * 1024 * 1024;
+
     /// <summary>A shell snippet that runs once each time the session starts, before any command. Use it to set up the environment.</summary>
     public string? InitCommand { get; init; }
 

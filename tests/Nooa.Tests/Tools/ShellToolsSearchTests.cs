@@ -98,6 +98,20 @@ public sealed class ShellToolsSearchTests : IAsyncLifetime
 
     private static HashSet<(string Path, int Start)> Anchors(IReadOnlyList<Match> matches) => matches.Select(m => (m.Path, m.Start)).ToHashSet();
 
+    [Fact]
+    public async Task RunAsync_HarvestsRequestedLinesBeyondWholeFileLimit()
+    {
+        RequireRipgrep();
+        File.WriteAllText(_directory.File("large"), "other\nfirst-hit\nother\nlast-hit\n");
+        await using var shell = new ShellTools(_directory.Options() with { MaxFileBytes = 10 });
+
+        var result = await shell.RunAsync("grep -n hit large", cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Collection(result.Matches!,
+            first => Assert.Equal((2, "first-hit\n"), (first.Start, first.Text)),
+            last => Assert.Equal((4, "last-hit\n"), (last.Start, last.Text)));
+    }
+
     [Theory]
     [InlineData("grep -rn 'foo' .")]
     [InlineData("grep -rni 'foo' .")]
