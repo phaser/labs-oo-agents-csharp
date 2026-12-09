@@ -30,6 +30,39 @@ public sealed class ShellToolsTests : IAsyncLifetime
     private string Read(string name) => File.ReadAllText(_directory.File(name));
 
     [Fact]
+    public async Task RangedRead_NormalizesCrLfAcrossBuffersAndRefusesAnOversizedLine()
+    {
+        var path = _directory.File("boundary");
+        var first = new string('x', 4095);
+        File.WriteAllText(path, first + "\r\nnext\rlast");
+        await using var shell = new ShellTools(_directory.Options() with { MaxFileBytes = 4096 });
+        var ct = TestContext.Current.CancellationToken;
+        var match = await shell.ReadAsync(path, (2, 3), ct);
+        Assert.Equal("next\nlast", match.Text);
+        Assert.Equal(3, match.End);
+
+        File.WriteAllText(path, new string('x', 4097));
+        await Assert.ThrowsAsync<ShellToolException>(() => shell.ReadAsync(path, (1, 1), ct));
+    }
+
+    [Fact]
+    public async Task LargeFile_AllowsRangedReadsAndRefusesWholeFileEdits()
+    {
+        var path = _directory.File("large");
+        var content = "one\r\ntwo\rthree\nfour\n";
+        File.WriteAllText(path, content);
+        await using var shell = new ShellTools(_directory.Options() with { MaxFileBytes = 9 });
+        var ct = TestContext.Current.CancellationToken;
+
+        var match = await shell.ReadAsync(path, (2, 3), ct);
+        Assert.Equal("two\nthree\n", match.Text);
+        await Assert.ThrowsAsync<ShellToolException>(() => shell.ReadAsync(path, cancellationToken: ct));
+        await Assert.ThrowsAsync<ShellToolException>(() => shell.ReplaceAsync(match, "change", ct));
+        await Assert.ThrowsAsync<ShellToolException>(() => shell.ReplaceAsync(path, "two", "change", ct));
+        Assert.Equal(content, File.ReadAllText(path));
+    }
+
+    [Fact]
     public async Task RunAsync_PersistsState()
     {
         var result = await _shell.RunAsync("echo hello", cancellationToken: TestContext.Current.CancellationToken);
