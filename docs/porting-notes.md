@@ -246,6 +246,21 @@ Head is the ceiling half and tail the floor half of the limit. A container whose
 Not applicable (Python only): `test_annotated_types`, `test_dataclass_properties`, `test_discover_pep563`, `test_discover_pydantic_forward_refs`, `test_namedtuple_future_annotations`, `test_typeddict_future_annotations`, `test_pandas_adapter`, `test_protocols`, `test_registry`, `test_metadata`, `test_docs` (`spec()`), `test_doc_config`, `test_visibility` (module variables, `hidden` blocks), `test_skill_lifecycle_visibility`, `test_referenced_types_demo`.
 `test_structured` (type extraction) is covered by T05 (`MemberReader`, `ReferencedTypes`). `test_function_default_rendering` (lambda and function defaults) does not apply: C# defaults are compile-time constants. `test_pformat_remove_budget` becomes the limit validation tests. `test_pprint_respects_hidden` is ported except the `spec()`, `__instance_values__`, `__slots__`, pydantic and `instance_mode="type"` cases.
 
+## Model responses at the December 2026 reference
+
+The Chat Completions adapter retains the provider stop reason. Predict and CodeAct surface a
+`ProviderRefusalException` so a caller can change the conversation before resubmitting.
+If an OpenAI-compatible server sends the nonstandard wire reason `refusal`, the pinned SDK
+throws while decoding the reason. The adapter reports that refusal immediately. The SDK
+does not return the response text in this case. Standard OpenAI message refusals retain it.
+CodeAct can request up to two continuations within its existing error and iteration budgets.
+Incomplete tool calls are recorded for diagnosis and skipped during execution. After a successful
+model call, the strategy resets its consecutive endpoint failure count.
+
+The OpenAI client factory disables implicit SDK retries. The NOOA retry policy owns the endpoint
+budget by default. A caller supplying a custom `IChatClient` controls that client's transport.
+OpenAI Responses remains part of B09.
+
 ## `ChatClientLlmClient`, tool schema, retry, JSON parsing (T09)
 
 **C#:** `Nooa.Llm.ChatClientLlmClient`, `ChatClientLlmOptions`, `RetryOptions`, `RetryPolicy`, `ToolSchema`, `LlmJson`, `ThinkTags`, `EmptyContentException`, `StructuredOutputException`, internal `ChatMessageMapper`.

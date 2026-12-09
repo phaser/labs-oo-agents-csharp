@@ -71,6 +71,6 @@ public class ChatMessageMapperTests
     [Fact]
     public void ToFinishReason_ToolCallsReasonWithoutParts_IsToolCalls()
     {
-        Assert.Equal(FinishReason.ToolCalls, ChatMessageMapper.ToFinishReason(ChatFinishReason.ToolCalls, hasToolCalls: false));
+        Assert.Equal(FinishReason.ToolCalls, ChatMessageMapper.ToFinishReason(ChatFinishReason.ToolCalls.Value, hasToolCalls: false));
     }
 }

@@ -78,19 +78,19 @@ internal static class ChatMessageMapper
     }
 
     /// <summary>Maps the finish reason. Truncation and failure win over tool calls, as upstream.</summary>
-    public static FinishReason ToFinishReason(ChatFinishReason? reason, bool hasToolCalls)
+    public static FinishReason ToFinishReason(string? reason, bool hasToolCalls)
     {
-        if (reason == ChatFinishReason.Length)
+        if (reason == "length")
         {
             return FinishReason.Length;
         }
 
-        if (reason == ChatFinishReason.ContentFilter)
+        if (LlmResponse.IsRefusalReason(reason) || reason == "error")
         {
             return FinishReason.Error;
         }
 
-        return hasToolCalls || reason == ChatFinishReason.ToolCalls ? FinishReason.ToolCalls : FinishReason.Stop;
+        return hasToolCalls || reason == "tool_calls" ? FinishReason.ToolCalls : FinishReason.Stop;
     }
 
     /// <summary>Normalizes the usage through <see cref="LlmUsage.FromProvider"/>.</summary>

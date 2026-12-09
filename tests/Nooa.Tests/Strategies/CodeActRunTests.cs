@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Ported from: tests/strategies/test_codeact_strategy.py (intent), tests/strategies/test_strategy_validators.py (CodeAct cases)
 
+using Microsoft.Extensions.AI;
 using Nooa.Config;
 using Nooa.ContextBlocks;
 using Nooa.Errors;
@@ -10,6 +11,7 @@ using Nooa.Events;
 using Nooa.Llm;
 using Nooa.Runtime;
 using Nooa.Strategies;
+using Nooa.Tests.Llm;
 using Nooa.Tests.Strategies.Acceptance;
 
 namespace Nooa.Tests.Strategies;
@@ -413,12 +415,97 @@ public class CodeActRunTests
             FinishReason = FinishReason.Length,
             Parts = [new AssistantText { Text = "partial" }],
         });
-        var agent = NewAgent(fake);
+        var agent = NewAgent(fake, new CodeActConfig { Prefill = null, MaxRetries = 1 });
 
         var e = await Assert.ThrowsAsync<GenerationException>(() => agent.AnswerAsync("q"));
 
         Assert.Equal(CodeActPrompts.OutputTokensExhausted, e.Message);
         Assert.Contains(Events<DebugTrace>(agent), t => t.Content.StartsWith("Truncated response:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task CutOffToolCall_IsNeverExecutedAndCanBeReplaced()
+    {
+        var fake = new FakeLlmClient().Enqueue(new LlmResponse
+        {
+            FinishReason = FinishReason.Length,
+            Parts = [new ToolCall { Id = "cut", Name = "return_result", Arguments = """{"result":1}""" }],
+        });
+        Return(fake, new { result = 2 });
+        var agent = NewAgent(fake);
+
+        Assert.Equal(2, await agent.AnswerAsync("q"));
+        Assert.Contains("smaller steps", Text(fake.Calls[1]), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SuccessfulTurn_ResetsTheEndpointFailureCount()
+    {
+        var chat = new ScriptedChatClient()
+            .Fail(new TimeoutException())
+            .Reply("working")
+            .Fail(new TimeoutException())
+            .Reply(new ChatResponse(new ChatMessage(
+                ChatRole.Assistant,
+                [new FunctionCallContent("done", "return_result", new Dictionary<string, object?> { ["result"] = 2 })])));
+        var client = new ChatClientLlmClient(chat, new ChatClientLlmOptions { Retry = null });
+        var agent = new CodeActAgent(new AgentOptions { Llm = client, DefaultStrategy = new CodeActStrategy(_noPrefill with { MaxRetries = 2 }) });
+
+        Assert.Equal(2, await agent.AnswerAsync("q"));
+        Assert.Equal(4, chat.Calls.Count);
+        Assert.Equal(2, Events<Error>(agent).Count(e => e.Content.Contains("attempt 1/2", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task ClientRefusalException_PropagatesWithoutAnotherAttempt()
+    {
+        var refusal = new ProviderRefusalException("refusal");
+        var chat = new ScriptedChatClient().Fail(refusal);
+        var client = new ChatClientLlmClient(chat, new ChatClientLlmOptions { Retry = null });
+        var agent = new CodeActAgent(new AgentOptions { Llm = client, DefaultStrategy = new CodeActStrategy(_noPrefill) });
+        Assert.Same(refusal, await Assert.ThrowsAsync<ProviderRefusalException>(() => agent.AnswerAsync("q")));
+        Assert.Single(chat.Calls);
+    }
+
+    [Fact]
+    public async Task ContinuedText_IsMarkedInHistory()
+    {
+        var fake = new FakeLlmClient().Enqueue(new LlmResponse
+        {
+            FinishReason = FinishReason.Length,
+            Parts = [new AssistantText { Text = "part one" }],
+        }).EnqueueText("part two");
+        Return(fake, new { result = 2 });
+        var agent = NewAgent(fake);
+
+        Assert.Equal(2, await agent.AnswerAsync("q"));
+        var continued = Assert.Single(Events<LlmResponse>(agent), e => e.Content == "part two");
+        Assert.True(continued.Metadata["output_continued"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task RepeatedTruncation_StopsAfterTwoRecoveryRequests()
+    {
+        var fake = new FakeLlmClient();
+        for (var i = 0; i < 3; i++)
+        {
+            fake.Enqueue(new LlmResponse { FinishReason = FinishReason.Length, Parts = [new AssistantText { Text = "partial" }] });
+        }
+
+        var agent = NewAgent(fake, new CodeActConfig { Prefill = null, MaxRetries = 10 });
+        var error = await Assert.ThrowsAsync<GenerationException>(() => agent.AnswerAsync("q"));
+        Assert.Equal(CodeActPrompts.OutputTokensExhausted, error.Message);
+        Assert.Equal(3, fake.CallCount);
+        Assert.Contains("Continue exactly", Text(fake.Calls[1]), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Refusal_EndsTheCall()
+    {
+        var fake = new FakeLlmClient().Enqueue(new LlmResponse { FinishReason = FinishReason.Error, ProviderFinishReason = "refusal" });
+        var error = await Assert.ThrowsAsync<ProviderRefusalException>(() => NewAgent(fake).AnswerAsync("q"));
+        Assert.Equal("refusal", error.ProviderFinishReason);
+        Assert.Single(fake.Calls);
     }
 
     [Fact]

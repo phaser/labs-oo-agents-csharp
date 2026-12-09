@@ -172,6 +172,8 @@ public class ChatClientLlmClientTests
     [InlineData("stop", FinishReason.Stop)]
     [InlineData("length", FinishReason.Length)]
     [InlineData("tool_calls", FinishReason.ToolCalls)]
+    [InlineData("error", FinishReason.Error)]
+    [InlineData("refusal", FinishReason.Error)]
     [InlineData("content_filter", FinishReason.Error)]
     [InlineData(null, FinishReason.Stop)]
     public async Task CallAsync_FinishReason_IsNormalized(string? reason, FinishReason expected)
@@ -180,7 +182,10 @@ public class ChatClientLlmClientTests
         raw.FinishReason = reason is null ? null : new ChatFinishReason(reason);
         var chat = new ScriptedChatClient().Reply(raw);
 
-        Assert.Equal(expected, (await Call(Client(chat))).FinishReason);
+        var response = await Call(Client(chat));
+        Assert.Equal(expected, response.FinishReason);
+        Assert.Equal(reason, response.ProviderFinishReason);
+        Assert.Equal(reason is "content_filter" or "refusal", response.Refused);
     }
 
     [Fact]

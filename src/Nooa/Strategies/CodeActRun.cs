@@ -41,6 +41,11 @@ internal sealed class CodeActRun(
     private readonly ReturnResultValidator _validator = new(runtime.Agent, call, engine, config, runtime.TruncationConfig.EventFormat);
     private readonly IReadOnlyList<ToolDefinition> _tools = [CodeActPrompts.CodeTool(), CodeActPrompts.ReturnTool(call.ReturnType)];
 
+    private const int _maxLengthRecoveries = 2;
+    private int _lengthRecoveries;
+    private bool _continuingText;
+    private int _consecutiveApiErrors;
+
     private EventManager Events => runtime.EventManager;
 
     public async Task<object?> RunAsync(CancellationToken cancellationToken)
@@ -153,19 +158,18 @@ internal sealed class CodeActRun(
 
     private async Task<Completion?> TurnAsync(CancellationToken cancellationToken)
     {
+        var messages = runtime.BuildMessages(config.MaxTokens);
         GenerateResult generated;
         try
         {
-            // The conversation is rebuilt from the events on every call, so the events of earlier turns change what the model sees.
-            var messages = runtime.BuildMessages(config.MaxTokens);
             generated = await runtime.GenerateAsync(messages, _tools, null, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception e) when (e is not ProviderRefusalException && !cancellationToken.IsCancellationRequested)
         {
             // The LLM layer already retries rate limits and transient failures. This is what is left after that.
-            _session.RecordError();
-            Events.Add(new Error { Content = $"LLM API error (attempt {_session.ErrorCount}/{_session.MaxRetries}): {ExceptionChain(e)}" });
-            if (_session.IsExhausted)
+            _consecutiveApiErrors++;
+            Events.Add(new Error { Content = $"LLM API error (attempt {_consecutiveApiErrors}/{_session.MaxRetries}): {ExceptionChain(e)}" });
+            if (_consecutiveApiErrors >= _session.MaxRetries)
             {
                 throw new GenerationException(
                     $"LLM API error after {_session.MaxRetries} retries. Original error: {e.GetType().Name}: {e.Message}", e);
@@ -174,19 +178,50 @@ internal sealed class CodeActRun(
             return null;
         }
 
+        _consecutiveApiErrors = 0;
         var response = generated.Response;
         if (response.FinishReason == FinishReason.Length)
         {
             _session.RecordError();
             Events.Add(new DebugTrace { Content = $"Truncated response: {DebugDetails(response)}" });
-            throw new GenerationException(CodeActPrompts.OutputTokensExhausted);
+            if (_lengthRecoveries >= _maxLengthRecoveries || _session.IsExhausted)
+            {
+                throw new GenerationException(CodeActPrompts.OutputTokensExhausted);
+            }
+
+            _lengthRecoveries++;
+            _session.RecordIteration();
+            var cutOffCall = response.ToolCalls.Count > 0;
+            _continuingText = !cutOffCall && (_continuingText || !string.IsNullOrWhiteSpace(response.Content));
+            Events.Add(new Feedback
+            {
+                Content = cutOffCall
+                    ? "The tool call was cut off at the output-token limit. None of its code ran. Write it again in smaller steps."
+                    : "Your last reply was cut off at the output-token limit. Continue exactly where you left off.",
+            });
+            return null;
         }
 
         if (response.FinishReason == FinishReason.Error)
         {
             _session.RecordError();
             Events.Add(new DebugTrace { Content = $"Failed response: {DebugDetails(response)}" });
+            if (response.Refused)
+            {
+                throw new ProviderRefusalException(response.ProviderFinishReason);
+            }
+
             throw new GenerationException("The model returned an incomplete response.");
+        }
+
+        if (_continuingText)
+        {
+            _continuingText = false;
+            if (response.ToolCalls.Count == 0)
+            {
+                response.Metadata["output_continued"] = true;
+                Events.Update(generated.EventTag, e => e.Metadata["output_continued"] = true);
+            }
         }
 
         if (response.FinishReason == FinishReason.ToolCalls && response.ToolCalls.Count > 0)

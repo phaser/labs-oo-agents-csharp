@@ -8,7 +8,7 @@
 set -euo pipefail
 
 UPSTREAM_URL="https://github.com/NVIDIA-NeMo/labs-OO-Agents"
-UPSTREAM_SHA="1454b78c8f0a85c97eab1c6a91cc8cfc95b34de5"
+UPSTREAM_SHA="76caf52c90e8e58726a1aa4d1d3d934f39e5bab7"
 
 cd "$(git rev-parse --show-toplevel)"
 

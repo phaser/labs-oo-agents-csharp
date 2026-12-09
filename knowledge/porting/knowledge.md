@@ -228,3 +228,8 @@ About 260 KiB managed per cell, and the growth per 100 cells rises from 19 to 31
 
 - NuGet caches a package by id and version in `~/.nuget/packages`. If you pack again with the same version, the consumer restores the old copy. Delete `~/.nuget/packages/nooa` or raise the version before you test a changed package. A fresh CI runner has no cache.
 - To prove that a generator ships as an analyzer: build a consumer with a `partial` method that has no body. Without the analyzer, the build fails with CS8795.
+
+## Checking an upstream update
+
+- Count changes against the last reviewed SHA and diff the shipped quickstart files separately. The December 2026 range changed 1,110 files while quickstarts 01–08 stayed identical.
+- A scripted HTTP handler below the OpenAI SDK can verify provider refusal text and count actual retry attempts without a key or network access.

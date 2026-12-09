@@ -7,11 +7,20 @@ Status: accepted direction, 2026-10-16. Tracker: [`work/index.md`](../work/index
 | Item | Value |
 |------|-------|
 | Repo | https://github.com/NVIDIA-NeMo/labs-OO-Agents |
-| Pinned commit | [`1454b78`](https://github.com/NVIDIA-NeMo/labs-OO-Agents/commit/1454b78c8f0a85c97eab1c6a91cc8cfc95b34de5) (2026-10-16) |
-| Size | ~320k lines of Python in 1,499 files. Core `src/nooa` is ~95k lines; `tests/` is ~160k lines. |
+| Original v1 baseline | [`1454b78`](https://github.com/NVIDIA-NeMo/labs-OO-Agents/commit/1454b78c8f0a85c97eab1c6a91cc8cfc95b34de5) (2026-10-16) |
+| Current reference for upstream updates | [`76caf52c`](https://github.com/NVIDIA-NeMo/labs-OO-Agents/commit/76caf52c90e8e58726a1aa4d1d3d934f39e5bab7) (2026-12-09) |
+| Size at the v1 baseline | ~320k lines of Python in 1,499 files. Core `src/nooa` is ~95k lines; `tests/` is ~160k lines. |
 | License | Apache 2.0 |
 
 Run `scripts/clone-reference.sh` to get the checkout. The script holds the pin.
+
+The December comparison covers 1,074 upstream commits. Quickstarts 01–08 have no source changes in that range.
+Track adoption by issue. [Model response handling](https://github.com/phaser/labs-oo-agents-csharp/issues/36),
+[history and snapshot fixes](https://github.com/phaser/labs-oo-agents-csharp/issues/37) and
+[bounded shell reads](https://github.com/phaser/labs-oo-agents-csharp/issues/38) can ship independently.
+The larger design decisions cover [context views](https://github.com/phaser/labs-oo-agents-csharp/issues/39),
+[bounded value previews](https://github.com/phaser/labs-oo-agents-csharp/issues/40) and
+[the Atom application](https://github.com/phaser/labs-oo-agents-csharp/issues/41).
 
 Moving the pin is a deliberate task. It gets its own tracker item and a diff review of upstream changes.
 
