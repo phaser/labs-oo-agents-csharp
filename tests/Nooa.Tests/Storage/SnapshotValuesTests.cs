@@ -12,6 +12,31 @@ namespace Nooa.Tests.Storage;
 public class SnapshotValuesTests
 {
     [Fact]
+    public void ToNode_RejectsCyclesAndAllowsSharedChildren()
+    {
+        var child = new List<object?> { "value" };
+        Assert.Equal("""[["value"],["value"]]""", SnapshotValues.ToNode(new[] { child, child })!.ToJsonString());
+
+        child.Add(child);
+        Assert.Throws<SerializationException>(() => SnapshotValues.ToNode(child));
+    }
+
+    [Fact]
+    public void DeepNesting_ThrowsOnCaptureAndRestore()
+    {
+        object value = "end";
+        JsonNode node = JsonValue.Create("end");
+        for (var i = 0; i < 201; i++)
+        {
+            value = new[] { value };
+            node = new JsonArray(node);
+        }
+
+        Assert.Throws<SerializationException>(() => SnapshotValues.ToNode(value));
+        Assert.Throws<DeserializationException>(() => SnapshotValues.FromNode(node));
+    }
+
+    [Fact]
     public void ToNode_FromNode_RoundTripsJsonLikeValues()
     {
         var value = new Dictionary<string, object?>

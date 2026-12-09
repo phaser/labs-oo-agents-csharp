@@ -64,11 +64,15 @@ public class BlockMessagesTests
     }
 
     [Fact]
-    public void FromEventBlocks_ExecutionWithoutResult_OmitsTheBatch()
+    public void FromEventBlocks_ExecutionWithoutResult_ReplaysAnUnknownOutcome()
     {
         var response = Response("c1");
 
-        Assert.Empty(Run(Block(response), Block(Execution("c1", response.Id, result: null), tag: "2")));
+        var execution = Execution("c1", response.Id, result: null);
+        var messages = Run(Block(response), Block(execution, tag: "2"));
+        Assert.Same(response, Assert.IsType<ResponseMessage>(messages[0]).Response);
+        Assert.Contains("outcome is unknown", Content(messages[1]), StringComparison.Ordinal);
+        Assert.Null(execution.Result);
     }
 
     [Fact]
@@ -128,7 +132,7 @@ public class BlockMessagesTests
     {
         var messages = Run(Block(Execution("c1", responseId: null, result: null)));
 
-        Assert.Equal("(no result recorded)", Content(messages[1]));
+        Assert.Contains("outcome is unknown", Content(messages[1]), StringComparison.Ordinal);
     }
 
     [Fact]

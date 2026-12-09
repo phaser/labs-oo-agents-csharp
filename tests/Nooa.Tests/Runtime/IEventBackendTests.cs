@@ -15,6 +15,28 @@ namespace Nooa.Tests.Runtime;
 /// <summary>Contract tests that every <see cref="IEventBackend"/> must pass. A derived class supplies the backend.</summary>
 public abstract class IEventBackendTests : IDisposable
 {
+    [Fact]
+    public void Recollapse_PreservesTheStoredSummaryAndCanReviseItsText()
+    {
+        var manager = new EventManager(Backend);
+        manager.Add(new UserEvent { Content = "one" });
+        manager.Add(new UserEvent { Content = "two" });
+        manager.Add(new UserEvent { Content = "three" });
+        manager.Collapse("1", "2", "first summary");
+        var tag = manager.Collapse("1", "3", "nested summary");
+        var id = manager[tag].Id;
+
+        Assert.Throws<ArgumentException>(() => manager.Collapse("2", "3", "wrong range"));
+        manager.Collapse("1", "3");
+        Assert.Equal("nested summary", Assert.IsType<Summary>(manager[tag]).SummaryText);
+        manager.Collapse("1", "3", "revised");
+        var updated = Assert.IsType<Summary>(Backend.Get(Assert.Single(Backend.ActiveTags())));
+        Assert.Equal(id, updated.Id);
+        Assert.Equal(["1..2", "3"], updated.ChildrenTags);
+        Assert.Equal("revised", updated.SummaryText);
+        Assert.Equal(EventStatus.Active, updated.Status);
+    }
+
     public static TheoryData<string, EventBase, Type, Role> AllEvents => new()
     {
         { "1", new UserEvent { Content = "hello from user" }, typeof(UserEvent), Role.User },
