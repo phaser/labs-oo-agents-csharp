@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, pr/macos-runner]
   pull_request:
 
 permissions:
@@ -18,7 +18,8 @@ jobs:
       fail-fast: false
       matrix:
         # macOS minutes cost 10x on a private repo: PRs run Linux only, main runs both.
-        os: ${{ github.event_name == 'push' && fromJSON('["ubuntu-latest", "macos-latest"]') || fromJSON('["ubuntu-latest"]') }}
+        # The standard Intel pool provides macOS 26 coverage during the arm64 runner shortage (#49).
+        os: ${{ github.event_name == 'push' && fromJSON('["ubuntu-latest", "macos-26-intel"]') || fromJSON('["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
