@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, pr/macos-ripgrep]
   pull_request:
 
 permissions:
@@ -33,8 +33,21 @@ jobs:
           global-json-file: global.json
 
       - name: Install ripgrep
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ripgrep
+
+      - name: Install ripgrep on macOS
+        if: runner.os == 'macOS'
+        env:
+          RG_PACKAGE: ripgrep-15.2.0-x86_64-apple-darwin
+          RG_SHA256: af7825fcc69a2afc7a7aea55fc9af90e26421d8f20fe59df32e233c0b8a231c1
         run: |
-          if [ "$RUNNER_OS" = "Linux" ]; then sudo apt-get update && sudo apt-get install -y --no-install-recommends ripgrep; else brew install ripgrep; fi
+          # Homebrew has no Intel bottles any more: it builds ripgrep from source and the job times out.
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o rg.tar.gz "https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/$RG_PACKAGE.tar.gz"
+          echo "$RG_SHA256  rg.tar.gz" | shasum -a 256 -c -
+          tar -xzf rg.tar.gz
+          echo "$RUNNER_TEMP/$RG_PACKAGE" >> "$GITHUB_PATH"
 
       - name: License headers
         run: scripts/check-license-headers.sh
