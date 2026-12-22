@@ -1,9 +1,9 @@
 ---
-pr:
-pr_url:
+pr: 51
+pr_url: https://github.com/phaser/labs-oo-agents-csharp/pull/51
 jira:
 epic: M8
-status: in-progress
+status: open
 created: 2026-12-22
 updated: 2026-12-22
 tags: [packaging, security]
