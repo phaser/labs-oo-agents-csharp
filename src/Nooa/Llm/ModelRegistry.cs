@@ -302,7 +302,8 @@ public sealed class ModelRegistry : ILlmClientResolver
     {
         try
         {
-            return convert(value, System.Globalization.CultureInfo.InvariantCulture);
+            // Convert reads null as zero.
+            return value is null ? throw new InvalidCastException() : convert(value, System.Globalization.CultureInfo.InvariantCulture);
         }
         catch (Exception e) when (e is FormatException or OverflowException or InvalidCastException)
         {
@@ -313,7 +314,7 @@ public sealed class ModelRegistry : ILlmClientResolver
 
     private static ReasoningEffort ParseEffort(string alias, object? value)
     {
-        var text = (value as string)?.Replace("_", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
+        var text = (value as string)?.Replace("_", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal).Trim();
         return text is not null && text.All(char.IsAsciiLetter) && Enum.TryParse<ReasoningEffort>(text, ignoreCase: true, out var effort)
             ? effort
             : text == "xhigh" ? ReasoningEffort.ExtraHigh

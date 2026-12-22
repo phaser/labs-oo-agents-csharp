@@ -36,7 +36,7 @@ public static class LayeredConfig
 
     private static readonly IDeserializer _deserializer = new DeserializerBuilder()
         .WithAttemptingUnquotedStringTypeDeserialization()
-        .WithNodeDeserializer(new StableScalarDeserializer(), where => where.OnTop())
+        .WithNodeDeserializer(new UnderscoreScalarDeserializer(), where => where.OnTop())
         .Build();
 
     /// <summary>
@@ -238,31 +238,24 @@ public static class LayeredConfig
     }
 
     /// <summary>
-    /// Decides the scalars that YamlDotNet reads differently from version to version, so an update of the package does not change a config.
+    /// Keeps an unquoted scalar with an underscore as text. YamlDotNet 18.1.2 drops the underscores and reads <c>2026_12_22</c> as a number,
+    /// which changes model names and credentials. YAML 1.2 has no underscore in a number.
     /// </summary>
-    /// <remarks>
-    /// An unquoted scalar with an underscore is text. YamlDotNet 18.1.2 drops the underscores and reads <c>2026_12_22</c> as a number,
-    /// which changes model names and credentials. YAML 1.2 has no underscore in a number. An empty literal block (<c>|</c>) is null, as before 18.1.2.
-    /// An empty folded block (<c>&gt;</c>) and an empty key were always an empty string, and stay so.
-    /// </remarks>
-    private sealed class StableScalarDeserializer : INodeDeserializer
+    private sealed class UnderscoreScalarDeserializer : INodeDeserializer
     {
         public bool Deserialize(IParser reader, Type expectedType, Func<IParser, Type, object?> nestedObjectDeserializer, out object? value, ObjectDeserializer rootDeserializer)
         {
             value = null;
-            if (expectedType != typeof(object) || !reader.Accept<Scalar>(out var scalar) || !scalar.Tag.IsEmpty)
+            if (expectedType != typeof(object)
+                || !reader.Accept<Scalar>(out var scalar)
+                || !scalar.Tag.IsEmpty
+                || scalar.Style is not ScalarStyle.Plain
+                || !scalar.Value.Contains('_', StringComparison.Ordinal))
             {
                 return false;
             }
 
-            var isEmptyBlock = scalar.Style is ScalarStyle.Literal && scalar.Value.Length == 0 && !scalar.IsKey;
-            var hasUnderscore = scalar.Style is ScalarStyle.Plain && scalar.Value.Contains('_', StringComparison.Ordinal);
-            if (!isEmptyBlock && !hasUnderscore)
-            {
-                return false;
-            }
-
-            value = isEmptyBlock ? null : scalar.Value;
+            value = scalar.Value;
             reader.MoveNext();
             return true;
         }

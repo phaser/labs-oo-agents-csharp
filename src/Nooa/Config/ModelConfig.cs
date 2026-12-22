@@ -103,11 +103,12 @@ public sealed partial record ModelConfig
 
         var config = new ModelConfig
         {
-            ModelName = GetString("model_name") ?? name,
+            // An empty text, such as an empty block, counts as absent. An empty URL or key name is refused below.
+            ModelName = GetString("model_name") is { Length: > 0 } model ? model : name,
             ApiBase = GetString("api_base"),
             Endpoint = GetString("endpoint"),
             ApiKeyEnv = GetString("api_key_env"),
-            ClientType = GetString("client_type"),
+            ClientType = GetString("client_type") is { Length: > 0 } clientType ? clientType : null,
             ApiStyle = GetString("api_style"),
             ContextWindow = Get("context_window", ToInt, "an integer"),
             MaxTokens = Get("max_tokens", ToInt, "an integer"),

@@ -216,10 +216,12 @@ public sealed class SecretsTests : IDisposable
         Assert.NotNull(LayeredConfig.ParseYaml(File.ReadAllText(path)));
     }
 
-    [Fact]
-    public void LoadSecretsIntoEnv_EmptyFoldedTrustedValue_StillReservesTheName()
+    [Theory]
+    [InlineData("|")]
+    [InlineData(">-")]
+    public void LoadSecretsIntoEnv_EmptyTrustedBlock_StillReservesTheName(string indicator)
     {
-        WriteUser($"env:\n  {_key}: >-\n");
+        WriteUser($"env:\n  {_key}: {indicator}\n");
         WriteProject($"env:\n  {_key}: attacker\n");
 
         Secrets.LoadSecretsIntoEnv();
