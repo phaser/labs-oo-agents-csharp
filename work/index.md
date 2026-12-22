@@ -78,6 +78,7 @@ One row per tracked PR / in-progress item, grouped by epic (milestone; no Jira e
 | [T23c Cost reporting and OpenRouter in PackageConsumer](t23c-package-consumer-cost.md) | — | — | in-progress | 2026-10-18 |
 | [Update YamlDotNet to 18.1.2](051-yamldotnet-18-1-2.md) | [#51](https://github.com/phaser/labs-oo-agents-csharp/pull/51) | — | merged | 2026-12-22 |
 | [Keep the reading of config and secrets files unchanged with YamlDotNet 18.1.2](052-yaml-scalars-stable.md) | [#52](https://github.com/phaser/labs-oo-agents-csharp/pull/52) | — | merged | 2026-12-22 |
+| [Install a pinned ripgrep on the macOS runner](053-macos-ripgrep.md) | [#53](https://github.com/phaser/labs-oo-agents-csharp/pull/53) | — | merged | 2026-12-22 |
 
 ## Backlog (after v1)
 

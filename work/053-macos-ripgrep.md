@@ -1,9 +1,9 @@
 ---
-pr:
-pr_url:
+pr: 53
+pr_url: https://github.com/phaser/labs-oo-agents-csharp/pull/53
 jira:
 epic: M8
-status: open
+status: merged
 created: 2026-12-22
 updated: 2026-12-22
 tags: [ci, release]
@@ -19,8 +19,8 @@ The macOS job of `main` times out after 20 minutes in `Install ripgrep`, so no t
 ## Progress
 
 - [x] Download ripgrep 15.2.0 from its GitHub release and check its SHA-256.
-- [ ] Run the macOS job on this branch, then restore the push trigger.
-- [ ] Merge.
+- [x] Run the macOS job on this branch, then restore the push trigger.
+- [x] Merge.
 
 ## Notes
 
