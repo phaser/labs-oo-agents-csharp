@@ -269,6 +269,11 @@ public sealed class ModelRegistryTests : IDisposable
     [InlineData("reasoning_levels: {low: {temperature: 0.1_2}}\n    reasoning_level: low", "temperature")]
     [InlineData("temperature: 0.6\n    reasoning_level: low\n    reasoning_levels:\n      low:\n        temperature: |", "temperature")]
     [InlineData("top_p: 0.6\n    reasoning_level: low\n    reasoning_levels:\n      low:\n        top_p:", "top_p")]
+    [InlineData("reasoning_level: low\n    reasoning_levels: {low: {top_p: false}}", "top_p")]
+    [InlineData("reasoning_level: low\n    reasoning_levels: {low: {temperature: \"0,5\"}}", "temperature")]
+    [InlineData("extra_body: {max_tokens: true}", "max_tokens")]
+    [InlineData("temperature: 1.0e60", "temperature")]
+    [InlineData("top_p: .nan", "top_p")]
     public void Create_SettingThatIsNotANumber_IsAConfigErrorWithoutTheValue(string setting, string key)
     {
         WriteUser($"models:\n  r:\n    api_base: http://127.0.0.1:1/v1\n    {setting}\n");
@@ -288,6 +293,18 @@ public sealed class ModelRegistryTests : IDisposable
         WriteUser($"models:\n  r:\n    api_base: http://127.0.0.1:1/v1\n    reasoning_effort: {effort}\n");
 
         Assert.NotNull(Registry().Create("r"));
+    }
+
+    [Theory]
+    [InlineData("|")]
+    [InlineData("\"\"")]
+    public void Create_EmptyClientType_IsRefusedBeforeTheKeyIsUsed(string value)
+    {
+        _env.Set("DECISION_KEY", "k");
+        WriteUser($"models:\n  judge:\n    endpoint: https://internal.example/decide\n    api_key_env: DECISION_KEY\n    client_type: {value}\n");
+
+        Assert.Throws<NotSupportedException>(() => Registry().Create("judge"));
+        Assert.Empty(_built);
     }
 
     [Theory]

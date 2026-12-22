@@ -26,5 +26,5 @@ The Cato review of [#51](051-yamldotnet-18-1-2.md) found that YamlDotNet 18.1.2 
 ## Notes
 
 - 18.1.2 reads an unquoted scalar with an underscore as a number. `LayeredConfig` keeps it as text.
-- 18.1.2 reads an empty literal block as an empty string, not as null, and a block scalar with content always as text. That is right in YAML, and it is safe: null would free a credential name for a project file. `ModelConfig` takes an empty `model_name` or `client_type` as absent.
+- 18.1.2 reads an empty literal block as an empty string, not as null, and a block scalar with content always as text. That is right in YAML, and it is safe: null would free a credential name for a project file. `ModelConfig` takes an empty `model_name` as absent. An empty `client_type` stays an error.
 - A comparison of the two versions over 20,000 scalars found no other change.

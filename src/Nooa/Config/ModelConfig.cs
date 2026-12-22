@@ -103,12 +103,12 @@ public sealed partial record ModelConfig
 
         var config = new ModelConfig
         {
-            // An empty text, such as an empty block, counts as absent. An empty URL or key name is refused below.
+            // An empty text, such as an empty block, counts as absent. An empty client_type does not: the default could send a key to another host.
             ModelName = GetString("model_name") is { Length: > 0 } model ? model : name,
             ApiBase = GetString("api_base"),
             Endpoint = GetString("endpoint"),
             ApiKeyEnv = GetString("api_key_env"),
-            ClientType = GetString("client_type") is { Length: > 0 } clientType ? clientType : null,
+            ClientType = GetString("client_type"),
             ApiStyle = GetString("api_style"),
             ContextWindow = Get("context_window", ToInt, "an integer"),
             MaxTokens = Get("max_tokens", ToInt, "an integer"),
@@ -172,7 +172,8 @@ public sealed partial record ModelConfig
     // YAML integers arrive as the smallest fitting integral type (Int16, Int32, Int64 ...), so convert by value.
     private static bool IsIntegral(object value) => value is sbyte or byte or short or ushort or int or uint or long;
 
-    private static int? ToInt(object value) =>
+    /// <summary>Converts a YAML integer to an int. Returns null for any other value.</summary>
+    internal static int? ToInt(object value) =>
         IsIntegral(value) && Convert.ToInt64(value, CultureInfo.InvariantCulture) is >= int.MinValue and <= int.MaxValue and var n ? (int)n : null;
 
     /// <summary>Converts a YAML number (integral or floating-point) to a double. Returns null for any other value.</summary>

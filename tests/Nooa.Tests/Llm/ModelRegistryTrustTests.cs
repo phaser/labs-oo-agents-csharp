@@ -161,10 +161,9 @@ public sealed class ModelRegistryTrustTests : IDisposable
     [Fact]
     public void User_ModelNameLikeANumberWithUnderscores_IsKept()
     {
-        WriteUser("models:\n  gpt:\n    model_name: 2026_12_22\n    client_type: |\n");
+        WriteUser("models:\n  gpt:\n    model_name: 2026_12_22\n");
 
         Assert.Equal("2026_12_22", Registry().GetModelConfig("gpt")!.ModelName);
-        Assert.Null(Registry().GetModelConfig("gpt")!.ClientType);
     }
 
     [Fact]

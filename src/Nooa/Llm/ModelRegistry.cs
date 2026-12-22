@@ -272,13 +272,13 @@ public sealed class ModelRegistry : ILlmClientResolver
             switch (key)
             {
                 case "temperature":
-                    options = options with { Temperature = ConvertSetting(alias, key, value, Convert.ToSingle) };
+                    options = options with { Temperature = ToSingleSetting(alias, key, value) };
                     break;
                 case "top_p":
-                    options = options with { TopP = ConvertSetting(alias, key, value, Convert.ToSingle) };
+                    options = options with { TopP = ToSingleSetting(alias, key, value) };
                     break;
                 case var cap when ContextLimits.ReplyCapKeys.Contains(cap):
-                    options = options with { MaxOutputTokens = ConvertSetting(alias, key, value, Convert.ToInt32) };
+                    options = options with { MaxOutputTokens = ToIntSetting(alias, key, value) };
                     break;
                 case "reasoning_effort":
                     options = options with { ReasoningEffort = ParseEffort(alias, value) };
@@ -298,19 +298,15 @@ public sealed class ModelRegistry : ILlmClientResolver
         return options;
     }
 
-    private static T ConvertSetting<T>(string alias, string key, object? value, Func<object?, IFormatProvider, T> convert)
-    {
-        try
-        {
-            // Convert reads null as zero.
-            return value is null ? throw new InvalidCastException() : convert(value, System.Globalization.CultureInfo.InvariantCulture);
-        }
-        catch (Exception e) when (e is FormatException or OverflowException or InvalidCastException)
-        {
-            // Do not chain the error: its message holds the value.
-            throw new ConfigValidationException($"Model '{alias}' has an invalid {key}: expected a number");
-        }
-    }
+    // The same type rules as the typed fields of ModelConfig. The message never holds the value.
+    private static float ToSingleSetting(string alias, string key, object? value) =>
+        value is not null && ModelConfig.ToDouble(value) is { } number && float.IsFinite((float)number)
+            ? (float)number
+            : throw new ConfigValidationException($"Model '{alias}' has an invalid {key}: expected a number");
+
+    private static int ToIntSetting(string alias, string key, object? value) =>
+        (value is null ? null : ModelConfig.ToInt(value))
+            ?? throw new ConfigValidationException($"Model '{alias}' has an invalid {key}: expected an integer");
 
     private static ReasoningEffort ParseEffort(string alias, object? value)
     {
