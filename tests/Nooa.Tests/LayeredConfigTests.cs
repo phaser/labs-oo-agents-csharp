@@ -192,16 +192,24 @@ public sealed class LayeredConfigTests : IDisposable
     }
 
     [Theory]
-    [InlineData("|")]
-    [InlineData("|-")]
-    [InlineData(">")]
-    [InlineData(">+")]
-    public void ParseYaml_EmptyBlockScalar_IsNull(string indicator)
+    [InlineData("|", null)]
+    [InlineData("|-", null)]
+    [InlineData(">", "")]
+    [InlineData(">-", "")]
+    public void ParseYaml_EmptyBlockScalar_IsNullOnlyWhenLiteral(string indicator, string? expected)
     {
         var data = Assert.IsType<Dictionary<string, object?>>(LayeredConfig.ParseYaml($"value: {indicator}\nnext: 1\n"));
 
-        Assert.Null(data["value"]);
+        Assert.Equal(expected, data["value"]);
         Assert.Equal(1, Convert.ToInt32(data["next"]));
+    }
+
+    [Fact]
+    public void ParseYaml_EmptyLiteralKey_IsAnEmptyString()
+    {
+        var data = Assert.IsType<Dictionary<string, object?>>(LayeredConfig.ParseYaml("? |-\n: x\nnext: 1\n"));
+
+        Assert.Equal("x", data[string.Empty]);
     }
 
     [Fact]

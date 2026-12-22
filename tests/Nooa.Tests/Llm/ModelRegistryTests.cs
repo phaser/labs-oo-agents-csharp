@@ -262,6 +262,21 @@ public sealed class ModelRegistryTests : IDisposable
         Assert.Throws<ConfigValidationException>(() => Registry().Create("r"));
     }
 
+    [Theory]
+    [InlineData("reasoning_effort: 1_0", "reasoning_effort")]
+    [InlineData("reasoning_effort: \"3\"", "reasoning_effort")]
+    [InlineData("extra_body: {max_tokens: 1_024}", "max_tokens")]
+    [InlineData("reasoning_levels: {low: {temperature: 0.1_2}}\n    reasoning_level: low", "temperature")]
+    public void Create_SettingLikeANumberWithUnderscores_IsAConfigErrorWithoutTheValue(string setting, string key)
+    {
+        WriteUser($"models:\n  r:\n    api_base: http://127.0.0.1:1/v1\n    {setting}\n");
+
+        var error = Assert.Throws<ConfigValidationException>(() => Registry().Create("r"));
+
+        Assert.Contains(key, error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("1_", error.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ParseRetry_False_MakesOneAttempt()
     {

@@ -25,4 +25,4 @@ The Cato review of [#51](051-yamldotnet-18-1-2.md) found that YamlDotNet 18.1.2 
 
 ## Notes
 
-- 18.1.2 reads an unquoted scalar with an underscore as a number, and an empty block scalar as an empty string. `LayeredConfig` decides both itself. A comparison of the two versions over 20,000 scalars found no other change, except that a block scalar with content is now always text. That is right in YAML, so it stays.
+- 18.1.2 reads an unquoted scalar with an underscore as a number, and an empty literal block as an empty string. `LayeredConfig` decides both itself. A comparison of the two versions over 20,000 scalars found no other change, except that a block scalar with content is now always text. That is right in YAML, so it stays.

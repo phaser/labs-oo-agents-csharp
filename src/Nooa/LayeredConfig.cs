@@ -242,7 +242,8 @@ public static class LayeredConfig
     /// </summary>
     /// <remarks>
     /// An unquoted scalar with an underscore is text. YamlDotNet 18.1.2 drops the underscores and reads <c>2026_12_22</c> as a number,
-    /// which changes model names and credentials. YAML 1.2 has no underscore in a number. An empty block scalar is null, as an empty value is.
+    /// which changes model names and credentials. YAML 1.2 has no underscore in a number. An empty literal block (<c>|</c>) is null, as before 18.1.2.
+    /// An empty folded block (<c>&gt;</c>) and an empty key were always an empty string, and stay so.
     /// </remarks>
     private sealed class StableScalarDeserializer : INodeDeserializer
     {
@@ -254,7 +255,7 @@ public static class LayeredConfig
                 return false;
             }
 
-            var isEmptyBlock = scalar.Style is ScalarStyle.Literal or ScalarStyle.Folded && scalar.Value.Length == 0;
+            var isEmptyBlock = scalar.Style is ScalarStyle.Literal && scalar.Value.Length == 0 && !scalar.IsKey;
             var hasUnderscore = scalar.Style is ScalarStyle.Plain && scalar.Value.Contains('_', StringComparison.Ordinal);
             if (!isEmptyBlock && !hasUnderscore)
             {

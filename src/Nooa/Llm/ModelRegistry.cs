@@ -272,13 +272,13 @@ public sealed class ModelRegistry : ILlmClientResolver
             switch (key)
             {
                 case "temperature":
-                    options = options with { Temperature = Convert.ToSingle(value, System.Globalization.CultureInfo.InvariantCulture) };
+                    options = options with { Temperature = ConvertSetting(alias, key, value, Convert.ToSingle) };
                     break;
                 case "top_p":
-                    options = options with { TopP = Convert.ToSingle(value, System.Globalization.CultureInfo.InvariantCulture) };
+                    options = options with { TopP = ConvertSetting(alias, key, value, Convert.ToSingle) };
                     break;
                 case var cap when ContextLimits.ReplyCapKeys.Contains(cap):
-                    options = options with { MaxOutputTokens = Convert.ToInt32(value, System.Globalization.CultureInfo.InvariantCulture) };
+                    options = options with { MaxOutputTokens = ConvertSetting(alias, key, value, Convert.ToInt32) };
                     break;
                 case "reasoning_effort":
                     options = options with { ReasoningEffort = ParseEffort(alias, value) };
@@ -298,10 +298,23 @@ public sealed class ModelRegistry : ILlmClientResolver
         return options;
     }
 
+    private static T ConvertSetting<T>(string alias, string key, object? value, Func<object?, IFormatProvider, T> convert)
+    {
+        try
+        {
+            return convert(value, System.Globalization.CultureInfo.InvariantCulture);
+        }
+        catch (Exception e) when (e is FormatException or OverflowException or InvalidCastException)
+        {
+            // Do not chain the error: its message holds the value.
+            throw new ConfigValidationException($"Model '{alias}' has an invalid {key}: expected a number");
+        }
+    }
+
     private static ReasoningEffort ParseEffort(string alias, object? value)
     {
         var text = (value as string)?.Replace("_", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
-        return text is not null && Enum.TryParse<ReasoningEffort>(text, ignoreCase: true, out var effort)
+        return text is not null && text.All(char.IsAsciiLetter) && Enum.TryParse<ReasoningEffort>(text, ignoreCase: true, out var effort)
             ? effort
             : text == "xhigh" ? ReasoningEffort.ExtraHigh
             : throw new ConfigValidationException($"Model '{alias}' has an invalid reasoning_effort: expected none, low, medium, high or extra_high");

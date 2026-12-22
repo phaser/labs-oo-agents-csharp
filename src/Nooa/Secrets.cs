@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Ported from: src/nooa/secrets.py
 
+using System.Buffers;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
@@ -153,6 +154,11 @@ public static partial class Secrets
             throw new ArgumentException("Secret value cannot be empty", nameof(value));
         }
 
+        if (HasUnpairedSurrogate(value))
+        {
+            throw new ArgumentException("Secret value is not valid Unicode text", nameof(value));
+        }
+
         path = NooaPaths.Canonicalize(path);
         var original = File.Exists(path) ? File.ReadAllText(path) : null;
 
@@ -228,6 +234,22 @@ public static partial class Secrets
         {
             File.Delete(temporary);
         }
+    }
+
+    // YamlDotNet escapes an unpaired surrogate in a quoted string, and its own parser rejects that escape.
+    private static bool HasUnpairedSurrogate(string value)
+    {
+        for (var rest = value.AsSpan(); !rest.IsEmpty;)
+        {
+            if (Rune.DecodeFromUtf16(rest, out _, out var consumed) != OperationStatus.Done)
+            {
+                return true;
+            }
+
+            rest = rest[consumed..];
+        }
+
+        return false;
     }
 
     /// <summary>Quotes a string with an underscore that is not a plain name, because some YAML readers take <c>1_000</c> for a number.</summary>
