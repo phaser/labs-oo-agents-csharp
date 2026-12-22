@@ -76,7 +76,8 @@ One row per tracked PR / in-progress item, grouped by epic (milestone; no Jira e
 | [T23b OPENAI_BASE_URL and NOOA_MODEL for the default LLM](031-openai-base-url.md) | [#31](https://github.com/phaser/labs-oo-agents-csharp/pull/31) | — | merged | 2026-10-17 |
 | [T24 Public alpha packages on nuget.org](033-nuget-alpha.md) | [#33](https://github.com/phaser/labs-oo-agents-csharp/pull/33) | — | open | 2026-10-17 |
 | [T23c Cost reporting and OpenRouter in PackageConsumer](t23c-package-consumer-cost.md) | — | — | in-progress | 2026-10-18 |
-| [Update YamlDotNet to 18.1.2](051-yamldotnet-18-1-2.md) | [#51](https://github.com/phaser/labs-oo-agents-csharp/pull/51) | — | open | 2026-12-22 |
+| [Update YamlDotNet to 18.1.2](051-yamldotnet-18-1-2.md) | [#51](https://github.com/phaser/labs-oo-agents-csharp/pull/51) | — | merged | 2026-12-22 |
+| [Keep the reading of config and secrets files unchanged with YamlDotNet 18.1.2](052-yaml-scalars-stable.md) | [#52](https://github.com/phaser/labs-oo-agents-csharp/pull/52) | — | open | 2026-12-22 |
 
 ## Backlog (after v1)
 
