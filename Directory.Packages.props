@@ -10,6 +10,7 @@
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.12" />
     <PackageVersion Include="MinVer" Version="8.0.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.1" />
-    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
+    <!-- 18.1.2 fixes GHSA-r5w3-c3gf-w53h. Released on 2026-12-20: the owner accepted it before it was 14 days old. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 </Project>
