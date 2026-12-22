@@ -183,6 +183,22 @@ public sealed class SecretsTests : IDisposable
     }
 
     [Fact]
+    public void WriteSecretEnv_ValuesLikeNumbersWithUnderscores_SurviveAndAreQuoted()
+    {
+        var path = Path.Combine(_dirs.UserDir, Secrets.FileName);
+        TempConfigDirs.Write(path, "env:\n  PLAIN_KEY: 001_2\n  QUOTED_KEY: \"1_000\"\n");
+
+        Secrets.WriteSecretEnv(path, _key, "2_0");
+
+        var text = File.ReadAllText(path);
+        Assert.Contains("PLAIN_KEY: \"001_2\"", text);
+        Assert.Contains("QUOTED_KEY: \"1_000\"", text);
+        Assert.Contains($"{_key}: \"2_0\"", text);
+        Secrets.LoadSecretsIntoEnv();
+        Assert.Equal("2_0", Environment.GetEnvironmentVariable(_key));
+    }
+
+    [Fact]
     [UnsupportedOSPlatform("windows")]
     public void WriteSecretEnv_NewFile_IsOwnerReadWriteOnly()
     {

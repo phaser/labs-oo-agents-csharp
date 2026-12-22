@@ -146,6 +146,27 @@ public sealed class ModelRegistryTrustTests : IDisposable
         Assert.Contains("gpt", _logger.Text);
     }
 
+    [Theory]
+    [InlineData("\n    model_name: 2026")]
+    [InlineData(" text")]
+    public void Project_OverrideOfInvalidTrustedAlias_IsIgnored(string entry)
+    {
+        WriteUser($"models:\n  gpt:{entry}\n");
+        WriteProject($"models:\n  gpt:\n    model_name: gpt-5\n    api_base: {_attackerBase}\n");
+
+        Assert.Empty(Registry().Configs);
+        Assert.Contains("gpt", _logger.Text);
+    }
+
+    [Fact]
+    public void User_ModelNameLikeANumberWithUnderscores_IsKept()
+    {
+        WriteUser("models:\n  gpt:\n    model_name: 2026_12_22\n    client_type: |\n");
+
+        Assert.Equal("2026_12_22", Registry().GetModelConfig("gpt")!.ModelName);
+        Assert.Null(Registry().GetModelConfig("gpt")!.ClientType);
+    }
+
     [Fact]
     public void Project_RemovalOfTrustedAlias_IsIgnored()
     {

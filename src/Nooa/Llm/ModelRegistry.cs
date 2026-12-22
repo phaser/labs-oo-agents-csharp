@@ -124,6 +124,12 @@ public sealed class ModelRegistry : ILlmClientResolver
                     continue;
                 }
 
+                if (trusted)
+                {
+                    // An invalid entry still reserves the name: an untrusted file must not take the alias over.
+                    definedByTrusted.Add(name);
+                }
+
                 if (entry is not IReadOnlyDictionary<string, object?> raw)
                 {
                     logger?.LogWarning("Ignoring model {Alias} in {Path}: expected mapping or null, got {Type}", name, path, entry.GetType().Name);
@@ -138,10 +144,6 @@ public sealed class ModelRegistry : ILlmClientResolver
                 try
                 {
                     configs[name] = ModelConfig.FromRegistry(name, raw);
-                    if (trusted)
-                    {
-                        definedByTrusted.Add(name);
-                    }
                 }
                 catch (ConfigValidationException e)
                 {

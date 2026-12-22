@@ -36,6 +36,7 @@ public static class LayeredConfig
 
     private static readonly IDeserializer _deserializer = new DeserializerBuilder()
         .WithAttemptingUnquotedStringTypeDeserialization()
+        .WithNodeDeserializer(new StableScalarDeserializer(), where => where.OnTop())
         .Build();
 
     /// <summary>
@@ -233,6 +234,36 @@ public static class LayeredConfig
                     depth--;
                     break;
             }
+        }
+    }
+
+    /// <summary>
+    /// Decides the scalars that YamlDotNet reads differently from version to version, so an update of the package does not change a config.
+    /// </summary>
+    /// <remarks>
+    /// An unquoted scalar with an underscore is text. YamlDotNet 18.1.2 drops the underscores and reads <c>2026_12_22</c> as a number,
+    /// which changes model names and credentials. YAML 1.2 has no underscore in a number. An empty block scalar is null, as an empty value is.
+    /// </remarks>
+    private sealed class StableScalarDeserializer : INodeDeserializer
+    {
+        public bool Deserialize(IParser reader, Type expectedType, Func<IParser, Type, object?> nestedObjectDeserializer, out object? value, ObjectDeserializer rootDeserializer)
+        {
+            value = null;
+            if (expectedType != typeof(object) || !reader.Accept<Scalar>(out var scalar) || !scalar.Tag.IsEmpty)
+            {
+                return false;
+            }
+
+            var isEmptyBlock = scalar.Style is ScalarStyle.Literal or ScalarStyle.Folded && scalar.Value.Length == 0;
+            var hasUnderscore = scalar.Style is ScalarStyle.Plain && scalar.Value.Contains('_', StringComparison.Ordinal);
+            if (!isEmptyBlock && !hasUnderscore)
+            {
+                return false;
+            }
+
+            value = isEmptyBlock ? null : scalar.Value;
+            reader.MoveNext();
+            return true;
         }
     }
 
