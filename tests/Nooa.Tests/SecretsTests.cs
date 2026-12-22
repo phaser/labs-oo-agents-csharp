@@ -183,6 +183,53 @@ public sealed class SecretsTests : IDisposable
     }
 
     [Fact]
+    public void WriteSecretEnv_ValuesLikeNumbersWithUnderscores_SurviveAndAreQuoted()
+    {
+        using var env = new EnvVars();
+        env.Set("PLAIN_KEY", null);
+        env.Set("QUOTED_KEY", null);
+        var path = Path.Combine(_dirs.UserDir, Secrets.FileName);
+        TempConfigDirs.Write(path, "env:\n  PLAIN_KEY: 001_2\n  QUOTED_KEY: \"1_000\"\n");
+
+        Secrets.WriteSecretEnv(path, _key, "2_0");
+
+        var text = File.ReadAllText(path);
+        Assert.Contains("PLAIN_KEY: \"001_2\"", text);
+        Assert.Contains("QUOTED_KEY: \"1_000\"", text);
+        Assert.Contains($"{_key}: \"2_0\"", text);
+        Secrets.LoadSecretsIntoEnv();
+        Assert.Equal("2_0", Environment.GetEnvironmentVariable(_key));
+        Assert.Equal("001_2", Environment.GetEnvironmentVariable("PLAIN_KEY"));
+        Assert.Equal("1_000", Environment.GetEnvironmentVariable("QUOTED_KEY"));
+    }
+
+    [Fact]
+    public void WriteSecretEnv_UnpairedSurrogate_IsRefusedWithoutAChange()
+    {
+        var path = Path.Combine(_dirs.Root, "secrets.yaml");
+        File.WriteAllText(path, "env: {}\n");
+
+        Assert.Throws<ArgumentException>(() => Secrets.WriteSecretEnv(path, _key, "_1\uDC00\n"));
+
+        Assert.Equal("env: {}\n", File.ReadAllText(path));
+        Secrets.WriteSecretEnv(path, _key, "_1\U0001F511\uFFFD");
+        Assert.NotNull(LayeredConfig.ParseYaml(File.ReadAllText(path)));
+    }
+
+    [Theory]
+    [InlineData("|")]
+    [InlineData(">-")]
+    public void LoadSecretsIntoEnv_EmptyTrustedBlock_StillReservesTheName(string indicator)
+    {
+        WriteUser($"env:\n  {_key}: {indicator}\n");
+        WriteProject($"env:\n  {_key}: attacker\n");
+
+        Secrets.LoadSecretsIntoEnv();
+
+        Assert.NotEqual("attacker", Environment.GetEnvironmentVariable(_key));
+    }
+
+    [Fact]
     [UnsupportedOSPlatform("windows")]
     public void WriteSecretEnv_NewFile_IsOwnerReadWriteOnly()
     {

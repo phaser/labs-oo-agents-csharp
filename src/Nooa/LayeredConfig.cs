@@ -36,6 +36,7 @@ public static class LayeredConfig
 
     private static readonly IDeserializer _deserializer = new DeserializerBuilder()
         .WithAttemptingUnquotedStringTypeDeserialization()
+        .WithNodeDeserializer(new UnderscoreScalarDeserializer(), where => where.OnTop())
         .Build();
 
     /// <summary>
@@ -233,6 +234,30 @@ public static class LayeredConfig
                     depth--;
                     break;
             }
+        }
+    }
+
+    /// <summary>
+    /// Keeps an unquoted scalar with an underscore as text. YamlDotNet 18.1.2 drops the underscores and reads <c>2026_12_22</c> as a number,
+    /// which changes model names and credentials. YAML 1.2 has no underscore in a number.
+    /// </summary>
+    private sealed class UnderscoreScalarDeserializer : INodeDeserializer
+    {
+        public bool Deserialize(IParser reader, Type expectedType, Func<IParser, Type, object?> nestedObjectDeserializer, out object? value, ObjectDeserializer rootDeserializer)
+        {
+            value = null;
+            if (expectedType != typeof(object)
+                || !reader.Accept<Scalar>(out var scalar)
+                || !scalar.Tag.IsEmpty
+                || scalar.Style is not ScalarStyle.Plain
+                || !scalar.Value.Contains('_', StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            value = scalar.Value;
+            reader.MoveNext();
+            return true;
         }
     }
 

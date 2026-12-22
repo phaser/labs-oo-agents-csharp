@@ -124,6 +124,12 @@ public sealed class ModelRegistry : ILlmClientResolver
                     continue;
                 }
 
+                if (trusted)
+                {
+                    // An invalid entry still reserves the name: an untrusted file must not take the alias over.
+                    definedByTrusted.Add(name);
+                }
+
                 if (entry is not IReadOnlyDictionary<string, object?> raw)
                 {
                     logger?.LogWarning("Ignoring model {Alias} in {Path}: expected mapping or null, got {Type}", name, path, entry.GetType().Name);
@@ -138,10 +144,6 @@ public sealed class ModelRegistry : ILlmClientResolver
                 try
                 {
                     configs[name] = ModelConfig.FromRegistry(name, raw);
-                    if (trusted)
-                    {
-                        definedByTrusted.Add(name);
-                    }
                 }
                 catch (ConfigValidationException e)
                 {
@@ -270,13 +272,13 @@ public sealed class ModelRegistry : ILlmClientResolver
             switch (key)
             {
                 case "temperature":
-                    options = options with { Temperature = Convert.ToSingle(value, System.Globalization.CultureInfo.InvariantCulture) };
+                    options = options with { Temperature = ToSingleSetting(alias, key, value) };
                     break;
                 case "top_p":
-                    options = options with { TopP = Convert.ToSingle(value, System.Globalization.CultureInfo.InvariantCulture) };
+                    options = options with { TopP = ToSingleSetting(alias, key, value) };
                     break;
                 case var cap when ContextLimits.ReplyCapKeys.Contains(cap):
-                    options = options with { MaxOutputTokens = Convert.ToInt32(value, System.Globalization.CultureInfo.InvariantCulture) };
+                    options = options with { MaxOutputTokens = ToIntSetting(alias, key, value) };
                     break;
                 case "reasoning_effort":
                     options = options with { ReasoningEffort = ParseEffort(alias, value) };
@@ -296,10 +298,20 @@ public sealed class ModelRegistry : ILlmClientResolver
         return options;
     }
 
+    // The same type rules as the typed fields of ModelConfig. The message never holds the value.
+    private static float ToSingleSetting(string alias, string key, object? value) =>
+        value is not null && ModelConfig.ToDouble(value) is { } number && float.IsFinite((float)number)
+            ? (float)number
+            : throw new ConfigValidationException($"Model '{alias}' has an invalid {key}: expected a number");
+
+    private static int ToIntSetting(string alias, string key, object? value) =>
+        (value is null ? null : ModelConfig.ToInt(value))
+            ?? throw new ConfigValidationException($"Model '{alias}' has an invalid {key}: expected an integer");
+
     private static ReasoningEffort ParseEffort(string alias, object? value)
     {
-        var text = (value as string)?.Replace("_", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
-        return text is not null && Enum.TryParse<ReasoningEffort>(text, ignoreCase: true, out var effort)
+        var text = (value as string)?.Replace("_", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal).Trim();
+        return text is not null && text.All(char.IsAsciiLetter) && Enum.TryParse<ReasoningEffort>(text, ignoreCase: true, out var effort)
             ? effort
             : text == "xhigh" ? ReasoningEffort.ExtraHigh
             : throw new ConfigValidationException($"Model '{alias}' has an invalid reasoning_effort: expected none, low, medium, high or extra_high");

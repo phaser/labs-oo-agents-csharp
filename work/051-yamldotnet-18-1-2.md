@@ -3,7 +3,7 @@ pr: 51
 pr_url: https://github.com/phaser/labs-oo-agents-csharp/pull/51
 jira:
 epic: M8
-status: open
+status: merged
 created: 2026-12-22
 updated: 2026-12-22
 tags: [packaging, security]
@@ -20,10 +20,11 @@ YamlDotNet 18.1.0 has the high-severity advisory GHSA-r5w3-c3gf-w53h (stack exha
 
 - [x] Pin 18.1.2 in `Directory.Packages.props`.
 - [x] Run the check set.
-- [ ] Merge.
+- [x] Merge.
 - [ ] Publish a Nooa version with the fix.
 
 ## Notes
 
+- The fixes of the Cato review are in [#52](052-yaml-scalars-stable.md).
 - License: MIT. Released on 2026-12-20, so it was 2 days old. The owner accepted the exception to the 14-day rule for this fix.
 - Consumers get the fix only with a new Nooa package. Until then they pin YamlDotNet 18.1.2 themselves, as Cato does.

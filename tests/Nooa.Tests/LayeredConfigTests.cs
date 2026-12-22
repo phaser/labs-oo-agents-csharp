@@ -175,6 +175,43 @@ public sealed class LayeredConfigTests : IDisposable
         Assert.Equal("12345", LayeredConfig.LoadLayeredYaml(_filename, _envVar)["code"]);
     }
 
+    [Theory]
+    [InlineData("2026_12_22")]
+    [InlineData("001_2")]
+    [InlineData("1_000.5")]
+    [InlineData("-1_0")]
+    [InlineData("1_0e3")]
+    [InlineData("2_147_483_648")]
+    public void ParseYaml_UnquotedScalarWithUnderscore_StaysText(string text)
+    {
+        var data = Assert.IsType<Dictionary<string, object?>>(LayeredConfig.ParseYaml($"value: {text}\n{text}: key\nitems: [{text}]\n"));
+
+        Assert.Equal(text, data["value"]);
+        Assert.Equal("key", data[text]);
+        Assert.Equal(new object?[] { text }, Assert.IsType<List<object?>>(data["items"]));
+    }
+
+    [Theory]
+    [InlineData("|")]
+    [InlineData("|-")]
+    [InlineData(">")]
+    [InlineData(">-")]
+    public void ParseYaml_EmptyBlockScalar_IsAnEmptyString(string indicator)
+    {
+        var data = Assert.IsType<Dictionary<string, object?>>(LayeredConfig.ParseYaml($"value: {indicator}\nnext: 1\n"));
+
+        Assert.Equal(string.Empty, data["value"]);
+        Assert.Equal(1, Convert.ToInt32(data["next"]));
+    }
+
+    [Fact]
+    public void ParseYaml_EmptyLiteralKey_IsAnEmptyString()
+    {
+        var data = Assert.IsType<Dictionary<string, object?>>(LayeredConfig.ParseYaml("? |-\n: x\nnext: 1\n"));
+
+        Assert.Equal("x", data[string.Empty]);
+    }
+
     [Fact]
     public void LoadLayeredYaml_Sequence_BecomesList()
     {

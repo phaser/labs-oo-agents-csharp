@@ -3,11 +3,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Ported from: src/nooa/secrets.py
 
+using System.Buffers;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using YamlDotNet.Core;
 using YamlDotNet.Serialization;
+using YamlDotNet.Serialization.EventEmitters;
 
 namespace Nooa;
 
@@ -33,6 +35,11 @@ public static partial class Secrets
     public const string EnvVar = "NEMO_OO_SECRETS";
 
     private static readonly UTF8Encoding _utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
+
+    private static readonly ISerializer _serializer = new SerializerBuilder()
+        .WithQuotingNecessaryStrings()
+        .WithEventEmitter(next => new QuotedStringEmitter(next))
+        .Build();
 
     /// <summary>
     /// Loads the layered secrets file and sets its <c>env:</c> entries as process environment variables.
@@ -147,6 +154,11 @@ public static partial class Secrets
             throw new ArgumentException("Secret value cannot be empty", nameof(value));
         }
 
+        if (HasUnpairedSurrogate(value))
+        {
+            throw new ArgumentException("Secret value is not valid Unicode text", nameof(value));
+        }
+
         path = NooaPaths.Canonicalize(path);
         var original = File.Exists(path) ? File.ReadAllText(path) : null;
 
@@ -206,7 +218,7 @@ public static partial class Secrets
             using (var stream = new FileStream(temporary, options))
             using (var writer = new StreamWriter(stream, _utf8NoBom))
             {
-                writer.Write(new SerializerBuilder().WithQuotingNecessaryStrings().Build().Serialize(data));
+                writer.Write(_serializer.Serialize(data));
                 writer.Flush();
                 stream.Flush(flushToDisk: true);
             }
@@ -221,6 +233,36 @@ public static partial class Secrets
         finally
         {
             File.Delete(temporary);
+        }
+    }
+
+    // YamlDotNet escapes an unpaired surrogate in a quoted string, and its own parser rejects that escape.
+    private static bool HasUnpairedSurrogate(string value)
+    {
+        for (var rest = value.AsSpan(); !rest.IsEmpty;)
+        {
+            if (Rune.DecodeFromUtf16(rest, out _, out var consumed) != OperationStatus.Done)
+            {
+                return true;
+            }
+
+            rest = rest[consumed..];
+        }
+
+        return false;
+    }
+
+    /// <summary>Quotes a string with an underscore that is not a plain name, because some YAML readers take <c>1_000</c> for a number.</summary>
+    private sealed class QuotedStringEmitter(IEventEmitter next) : ChainedEventEmitter(next)
+    {
+        public override void Emit(ScalarEventInfo eventInfo, IEmitter emitter)
+        {
+            if (eventInfo.Source.Value is string text && text.Contains('_', StringComparison.Ordinal) && !EnvNameRegex().IsMatch(text))
+            {
+                eventInfo.Style = ScalarStyle.DoubleQuoted;
+            }
+
+            base.Emit(eventInfo, emitter);
         }
     }
 
